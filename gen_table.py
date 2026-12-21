@@ -1,4 +1,6 @@
 import sys
+import base64
+import zlib
 from collections import deque
 from array import array
 
@@ -35,11 +37,14 @@ def main():
     pairs.sort()
     keys = array('i', (p[0] for p in pairs))
     dists = bytes(p[1] for p in pairs)
-    with open('keys.bin', 'wb') as f:
-        keys.tofile(f)
-    with open('dists.bin', 'wb') as f:
-        f.write(dists)
-    print("wrote keys.bin", len(keys) * 4, "bytes; dists.bin", len(dists), "bytes", file=sys.stderr)
+    # Pack as base64(zlib(keys || dists)) so the repo stays plain text.
+    # Layout: 4-byte native-int keys first, then 1-byte distances; the
+    # solver recovers the split with n = len(raw) // 5.
+    raw = keys.tobytes() + dists
+    blob = base64.b64encode(zlib.compress(raw, 9))
+    with open('table.b64', 'wb') as f:
+        f.write(blob)
+    print("wrote table.b64", len(blob), "bytes", file=sys.stderr)
 
 if __name__ == '__main__':
     main()
